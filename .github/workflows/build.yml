@@ -1,0 +1,86 @@
+name: Build
+
+on:
+  push:
+    branches: [main, "claude/**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Uji (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Kompilasi dan unit test
+        run: |
+          set -o pipefail
+          xvfb-run -a ./gradlew :core:test :app:test --console=plain 2>&1 | tee build.log
+      - name: Laporkan error kompilasi/test
+        if: failure()
+        run: python3 tools/ci_report.py errors build.log
+      - name: Validasi font dengan fontTools + OTS
+        run: |
+          pip install --quiet fonttools opentype-sanitizer
+          python3 tools/validate_font.py core/build/test-fonts/contoh.ttf core/build/test-fonts/contoh.otf
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hasil-uji
+          path: |
+            core/build/test-fonts/
+            app/build/ui-shots/
+          if-no-files-found: ignore
+      # Ringkasan tangkapan layar sebagai anotasi, khusus branch pengembangan (untuk peninjauan jarak jauh).
+      - name: Tangkapan layar 1
+        if: always() && startsWith(github.ref, 'refs/heads/claude/')
+        run: python3 tools/ci_report.py shot app/build/ui-shots/2-gambar.png
+      - name: Tangkapan layar 2
+        if: always() && startsWith(github.ref, 'refs/heads/claude/')
+        run: python3 tools/ci_report.py shot app/build/ui-shots/3-gambar-terpilih-zoom.png
+      - name: Tangkapan layar 3
+        if: always() && startsWith(github.ref, 'refs/heads/claude/')
+        run: python3 tools/ci_report.py shot app/build/ui-shots/4-glif.png
+      - name: Tangkapan layar 4
+        if: always() && startsWith(github.ref, 'refs/heads/claude/')
+        run: python3 tools/ci_report.py shot app/build/ui-shots/1-kosong.png
+
+  windows:
+    name: Installer Windows
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Buat installer .msi, .exe dan versi portabel
+        shell: bash
+        run: |
+          set -o pipefail
+          ./gradlew :app:packageMsi :app:packageExe :app:createDistributable --console=plain 2>&1 | tee build.log
+      - name: Laporkan error
+        if: failure()
+        shell: bash
+        run: python tools/ci_report.py errors build.log
+      - name: Zip versi portabel
+        shell: pwsh
+        run: Compress-Archive -Path app/build/compose/binaries/main/app/AutoFontMaker -DestinationPath AutoFontMaker-portable.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AutoFontMaker-Windows
+          path: |
+            app/build/compose/binaries/main/msi/*.msi
+            app/build/compose/binaries/main/exe/*.exe
+            AutoFontMaker-portable.zip
