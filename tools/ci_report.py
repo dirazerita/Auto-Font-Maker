@@ -41,13 +41,18 @@ def shot(path):
     if not os.path.exists(path):
         print(f"::warning::tidak ada {path}")
         return
-    img = Image.open(path).convert("RGB")
-    img.thumbnail((960, 960))
-    buf = io.BytesIO()
-    img.save(buf, "JPEG", quality=55, optimize=True)
-    data = base64.b64encode(buf.getvalue()).decode()
-    size = 20000
-    parts = [data[i:i + size] for i in range(0, len(data), size)]
+    src = Image.open(path).convert("RGB")
+    # Anotasi dibatasi 4096 karakter dan 10 per langkah: kecilkan sampai muat.
+    size, limit = 3900, 9
+    for width, q in ((1100, 60), (960, 55), (860, 50), (760, 45), (640, 40), (520, 35)):
+        img = src.copy()
+        img.thumbnail((width, width))
+        buf = io.BytesIO()
+        img.save(buf, "WEBP", quality=q, method=6)
+        data = base64.b64encode(buf.getvalue()).decode()
+        if len(data) <= size * limit:
+            break
+    parts = [data[i:i + size] for i in range(0, len(data), size)][:limit]
     name = os.path.basename(path)
     for i, p in enumerate(parts):
         print(f"::notice title=shot {name} {i + 1}/{len(parts)}::{p}")
