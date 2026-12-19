@@ -40,22 +40,6 @@ jobs:
             core/build/test-fonts/
             app/build/ui-shots/
           if-no-files-found: ignore
-      # Ringkasan tangkapan layar sebagai anotasi, khusus branch pengembangan (untuk peninjauan jarak jauh).
-      - name: Siapkan Pillow
-        if: always() && startsWith(github.ref, 'refs/heads/claude/')
-        run: pip install --quiet pillow
-      - name: Tangkapan layar 1
-        if: always() && startsWith(github.ref, 'refs/heads/claude/')
-        run: python3 tools/ci_report.py shot app/build/ui-shots/2-gambar.png
-      - name: Tangkapan layar 2
-        if: always() && startsWith(github.ref, 'refs/heads/claude/')
-        run: python3 tools/ci_report.py shot app/build/ui-shots/3-gambar-terpilih-zoom.png
-      - name: Tangkapan layar 3
-        if: always() && startsWith(github.ref, 'refs/heads/claude/')
-        run: python3 tools/ci_report.py shot app/build/ui-shots/4-glif.png
-      - name: Tangkapan layar 4
-        if: always() && startsWith(github.ref, 'refs/heads/claude/')
-        run: python3 tools/ci_report.py shot app/build/ui-shots/1-kosong.png
 
   windows:
     name: Installer Windows
