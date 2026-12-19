@@ -353,9 +353,13 @@ private fun EmptyState(state: AppState, modifier: Modifier) {
                 "PNG, JPG, WEBP atau SVG · atau tekan Ctrl+V untuk menempel dari clipboard",
                 style = MaterialTheme.typography.bodyMedium, color = Palette.InkSoft,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("Buka gambar…") { state.requestOpen() }
-                Chip("Pakai gambar contoh") { state.loadSample() }
+            Spacer(Modifier.height(4.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                androidx.compose.material3.Button(
+                    onClick = { state.requestOpen() },
+                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(containerColor = Palette.Terracotta),
+                ) { Text("Buka gambar…") }
+                androidx.compose.material3.OutlinedButton(onClick = { state.loadSample() }) { Text("Pakai gambar contoh") }
             }
         }
     }
