@@ -80,7 +80,12 @@ object FontBuilder {
         val refHeight = median(
             (capLike.ifEmpty { nonDesc }.ifEmpty { items }).map { it.inkHeight.toFloat() }
         ).toDouble().coerceAtLeast(1.0)
-        val scale = s.capHeight / refHeight
+        // Tiap baris yang punya huruf kapital/angka dinormalkan sendiri: lembar dengan angka besar dan
+        // huruf kecil di baris lain tetap menghasilkan tinggi kapital yang sama. Baris tanpa huruf
+        // kapital (mis. hanya a-z) memakai skala umum supaya tinggi-x tetap sebanding.
+        val lineRef = capLike.groupBy { it.spec.line }
+            .mapValues { (_, g) -> median(g.map { it.inkHeight.toFloat() }).toDouble().coerceAtLeast(1.0) }
+        fun scaleOf(line: Int) = s.capHeight / (lineRef[line] ?: refHeight)
 
         val lineBase = nonDesc.groupBy { it.spec.line }.mapValues { (_, g) -> median(g.map { it.maxY.toFloat() }).toDouble() }
 
@@ -91,7 +96,8 @@ object FontBuilder {
         val chars = items.map { it.spec.char!! }.toSet()
         for (g in items) {
             val c = g.spec.char!!
-            val baseline = if (!g.spec.descender) g.maxY else lineBase[g.spec.line] ?: (g.minY + refHeight)
+            val scale = scaleOf(g.spec.line)
+            val baseline = if (!g.spec.descender) g.maxY else lineBase[g.spec.line] ?: (g.minY + (lineRef[g.spec.line] ?: refHeight))
             val contours = g.contours.mapNotNull { con ->
                 val pts = ArrayList<FPoint>()
                 for (p in con.points) {
@@ -123,7 +129,7 @@ object FontBuilder {
         for (g in glyphs) g.pointBounds()?.let { yMax = max(yMax, it[3]); yMin = min(yMin, it[1]) }
         val xHeightGlyphs = items.filter { it.spec.char!! in "xvwzuonmrsaec" }
         val xHeight = if (xHeightGlyphs.isNotEmpty())
-            (median(xHeightGlyphs.map { it.inkHeight.toFloat() }) * scale).roundToInt()
+            median(xHeightGlyphs.map { (it.inkHeight * scaleOf(it.spec.line)).toFloat() }).roundToInt()
         else (s.capHeight * 0.72).roundToInt()
 
         val info = FontInfo(

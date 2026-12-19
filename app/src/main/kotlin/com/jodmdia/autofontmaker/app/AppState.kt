@@ -127,16 +127,16 @@ class AppState(private val scope: CoroutineScope) {
     private fun applySource(img: SourceImage) {
         source = img
         originalBitmap = Bitmaps.raster(img.raster)
-        // Gambar kecil diperbesar otomatis supaya hasil lacak lebih halus.
-        val longest = maxOf(img.raster.width, img.raster.height)
-        scale = when {
-            longest < 600 -> 3f
-            longest < 1200 -> 2f
-            else -> 1f
-        }
         zoom = 1f
         tab = WorkTab.Image
-        reprocess(redetect = true)
+        glyphs.clear(); selectedId = null; processed = null; processedBitmap = null; font = null; ttf = null; traced = emptyMap()
+        // Huruf yang kecil di gambar diperbesar otomatis supaya hasil lacak lebih halus.
+        val settings = imageSettings()
+        scope.launch {
+            busy = true
+            scale = try { withContext(Dispatchers.Default) { Pipeline.suggestScale(img.raster, settings) } } finally { busy = false }
+            reprocess(redetect = true)
+        }
     }
 
     fun reset() {

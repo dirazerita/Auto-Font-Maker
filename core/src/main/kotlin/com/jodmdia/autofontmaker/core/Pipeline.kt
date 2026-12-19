@@ -40,15 +40,31 @@ object Pipeline {
         }
     }
 
+    /**
+     * Skala resolusi yang disarankan: huruf kecil di gambar diperbesar sampai tingginya
+     * sekitar 160 piksel supaya hasil lacak halus (maksimal 4x, dibatasi ukuran gambar).
+     */
+    fun suggestScale(image: RasterImage, settings: ImageSettings = ImageSettings()): Float {
+        val probeScale = minOf(1f, 1600f / maxOf(image.width, image.height))
+        val p = Binarizer.process(image, settings.copy(scale = probeScale))
+        val boxes = Segmenter.detect(p.mask)
+        if (boxes.isEmpty()) return 1f
+        val h = median(boxes.map { it.rect.height.toFloat() }) / p.scale
+        val want = (160f / h).coerceIn(1f, 4f)
+        val capped = minOf(want, settings.maxSide.toFloat() / maxOf(image.width, image.height))
+        return (kotlin.math.floor(capped * 4f) / 4f).coerceAtLeast(0.25f)
+    }
+
     /** Proses lengkap tanpa antarmuka: gambar -> font. Dipakai untuk uji dan mode baris perintah. */
     fun imageToFont(
         image: RasterImage,
         order: String,
-        imageSettings: ImageSettings = ImageSettings(),
+        imageSettings: ImageSettings? = null,
         vector: VectorSettings = VectorSettings(),
         font: FontSettings = FontSettings(),
     ): Result {
-        val processed = Binarizer.process(image, imageSettings)
+        val settings = imageSettings ?: ImageSettings(scale = suggestScale(image))
+        val processed = Binarizer.process(image, settings)
         val boxes = Segmenter.detect(processed.mask, vector.cleanup)
         val specs = assign(boxes, order)
         val traced = specs.map { FontBuilder.trace(processed.mask, it, vector) }

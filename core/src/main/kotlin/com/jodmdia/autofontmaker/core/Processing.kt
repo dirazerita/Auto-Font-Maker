@@ -65,6 +65,12 @@ object Binarizer {
         return out
     }
 
+    /** Luas komponen tinta terbesar dibanding luas gambar. */
+    fun largestFraction(mask: BitMask): Float {
+        val c = Components.label(mask, ink = true).components
+        return (c.maxOfOrNull { it.area } ?: 0).toFloat() / (mask.width * mask.height)
+    }
+
     /** Jumlah komponen yang ukurannya wajar untuk sebuah huruf. */
     fun letterLikeCount(mask: BitMask): Int =
         Components.label(mask, ink = true).components.count {
@@ -86,7 +92,15 @@ object Binarizer {
             // Pilih versi yang menghasilkan lebih banyak bentuk seukuran huruf
             // (tulisan gelap di kertas terang, atau tulisan terang di latar gelap).
             val alt = removeFrame(raw.inverted())
-            if (letterLikeCount(alt) > letterLikeCount(normal)) { mask = alt; inverted = true }
+            // Kalau salah satu versi punya "tinta" raksasa, itu sebenarnya kertas: pilih versi lainnya.
+            val normalIsPaper = largestFraction(normal) > 0.25f
+            val altIsPaper = largestFraction(alt) > 0.25f
+            val useAlt = when {
+                normalIsPaper && !altIsPaper -> true
+                altIsPaper && !normalIsPaper -> false
+                else -> letterLikeCount(alt) > letterLikeCount(normal)
+            }
+            if (useAlt) { mask = alt; inverted = true }
         }
         if (s.invert) {
             mask = if (inverted) normal else removeFrame(raw.inverted())
@@ -109,10 +123,12 @@ object Segmenter {
         val lab = Components.label(mask, ink = true)
         var comps = lab.components.filter { it.area >= 3 }
         if (comps.isEmpty()) return emptyList()
-        val medH = median(comps.filter { it.area >= 9 }.map { it.bounds.height.toFloat() }.ifEmpty { comps.map { it.bounds.height.toFloat() } })
-        val minArea = max(3f, (cleanup * medH / 100f).let { it * it }).toInt()
-        // Buang bintik: terlalu kecil secara luas, dan juga sangat kecil dibanding ukuran huruf.
-        comps = comps.filter { it.area >= minArea && max(it.bounds.width, it.bounds.height) >= max(2f, medH * 0.04f * cleanup / 2f) }
+        // Ukuran acuan dari komponen yang cukup besar, supaya bintik noise tidak ikut menentukan.
+        val maxArea = comps.maxOf { it.area }
+        val big = comps.filter { it.area >= max(9f, maxArea * 0.01f) }
+        val medH = median(big.ifEmpty { comps }.map { it.bounds.height.toFloat() })
+        val minArea = max(3f, (cleanup * 0.04f * medH).let { it * it }).toInt()
+        comps = comps.filter { it.area >= minArea }
         if (comps.isEmpty()) return emptyList()
         val medH2 = median(comps.map { it.bounds.height.toFloat() })
 
@@ -120,6 +136,15 @@ object Segmenter {
         val groups = comps.map { it.bounds }.toMutableList()
         val alive = BooleanArray(groups.size) { true }
         val order = comps.indices.sortedBy { comps[it].area }
+        // Bentuk yang seluruhnya berada di dalam bentuk lain (mis. garis dalam huruf bergaya outline) digabung.
+        for (i in order) {
+            val a = groups[i]
+            val host = groups.indices.filter { j ->
+                j != i && alive[j] && comps[j].area > comps[i].area &&
+                    a.left >= groups[j].left - 1 && a.right <= groups[j].right + 1 && a.top >= groups[j].top - 1 && a.bottom <= groups[j].bottom + 1
+            }.minByOrNull { groups[it].area }
+            if (host != null) { groups[host] = groups[host].union(a); alive[i] = false }
+        }
         for (i in order) {
             if (!alive[i]) continue
             val a = groups[i]

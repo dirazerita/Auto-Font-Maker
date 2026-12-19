@@ -238,12 +238,15 @@ private fun OrderSection(state: AppState) {
             colors = fieldColors(),
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { state.reassignChars() }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = Palette.Teal)) {
-                Text("Terapkan urutan")
-            }
-            OutlinedButton(onClick = { state.reprocess(redetect = true) }, modifier = Modifier.weight(1f), enabled = state.source != null) {
-                Text("Deteksi ulang")
-            }
+            val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+            Button(
+                onClick = { state.reassignChars() }, modifier = Modifier.weight(1f), contentPadding = pad,
+                colors = ButtonDefaults.buttonColors(containerColor = Palette.Teal),
+            ) { Text("Terapkan", maxLines = 1) }
+            OutlinedButton(
+                onClick = { state.reprocess(redetect = true) }, modifier = Modifier.weight(1f), contentPadding = pad,
+                enabled = state.source != null,
+            ) { Text("Deteksi ulang", maxLines = 1) }
         }
         val count = state.glyphs.size
         val unassigned = state.glyphs.count { it.char == null }

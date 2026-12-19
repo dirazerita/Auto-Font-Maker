@@ -141,3 +141,53 @@ class FontOutputTest {
         assertEquals(cmap['A'.code], cmap['a'.code])
     }
 }
+
+class PhotoLikeSheetTest {
+    /** Lembar mirip foto: bingkai hitam di tepi, kertas putih, angka besar, huruf kecil di baris bawah, bintik noise. */
+    private fun render(): RasterImage {
+        val w = 1400; val h = 1400
+        val img = java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        val g = img.createGraphics()
+        g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON)
+        g.color = java.awt.Color(15, 15, 15); g.fillRect(0, 0, w, h)
+        g.color = java.awt.Color(238, 236, 230); g.fillRect(150, 250, 1100, 900)
+        g.color = java.awt.Color(25, 40, 30)
+        g.font = java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.BOLD, 210)
+        val fm = g.fontMetrics
+        fun row(text: String, y: Int, gap: Int) { var x = 210; for (c in text) { g.drawString("$c", x, y); x += fm.charWidth(c) + gap } }
+        // Baris pertama bergaya garis luar (seperti font jersey): banyak rongga putih di dalam huruf.
+        run {
+            var x = 210
+            g.stroke = java.awt.BasicStroke(12f)
+            for (c in "123456") {
+                val shape = g.font.createGlyphVector(g.fontRenderContext, "$c").getOutline(x.toFloat(), 500f)
+                g.draw(shape)
+                x += fm.charWidth(c) + 18
+            }
+        }
+        row("7890", 780, 30)
+        g.font = java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.BOLD, 44)
+        var x = 200
+        for (c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ") { g.drawString("$c", x, 1000); x += g.fontMetrics.charWidth(c) + 6 }
+        // Bintik noise kecil
+        val rnd = java.util.Random(7)
+        repeat(40) { g.fillOval(160 + rnd.nextInt(1080), 260 + rnd.nextInt(880), 3, 3) }
+        g.dispose()
+        val argb = IntArray(w * h); img.getRGB(0, 0, w, h, argb, 0, w)
+        return RasterImage(w, h, argb)
+    }
+
+    @Test
+    fun detects36CharactersInReadingOrder() {
+        val order = CharSets.DIGITS.drop(1) + "0" + CharSets.UPPER
+        val r = Pipeline.imageToFont(render(), order)
+        assertEquals(36, r.specs.size, "jumlah karakter")
+        assertEquals(3, r.specs.map { it.line }.toSet().size)
+        // Huruf di baris bawah yang jauh lebih kecil tetap dinormalkan ke tinggi kapital yang sama dengan angka.
+        val a = r.font.glyphs.first { it.name == "A" }.pointBounds()!!
+        val one = r.font.glyphs.first { it.name == "one" }.pointBounds()!!
+        assertTrue(a[3] in 600..800 && one[3] in 600..800, "tinggi A ${a[3]}, tinggi 1 ${one[3]}")
+        File(System.getProperty("afm.testOut") ?: "build/test-fonts").apply { mkdirs() }
+            .resolve("foto.ttf").writeBytes(FontWriter.writeTtf(r.font))
+    }
+}
