@@ -31,7 +31,7 @@ def errors(log_path):
                 msg = (f.get("message") or "") + "\n" + (f.text or "")[:1500]
                 print(f"::error title=Test {case.get('classname')}.{case.get('name')}::{esc(msg)}")
                 n += 1
-    if n == 0 and os.path.exists(log_path):
+    if os.path.exists(log_path):
         tail = open(log_path, encoding="utf-8", errors="replace").read()[-3000:]
         print(f"::error title=Akhir log build::{esc(tail)}")
 
@@ -54,4 +54,10 @@ def shot(path):
 
 
 if __name__ == "__main__":
-    {"errors": errors, "shot": shot}[sys.argv[1]](sys.argv[2])
+    try:
+        {"errors": errors, "shot": shot}[sys.argv[1]](sys.argv[2])
+    except Exception:
+        import traceback
+        print(f"::error title=ci_report gagal::{esc(traceback.format_exc())}")
+        if os.path.exists("build.log"):
+            print(f"::error title=Akhir log build::{esc(open('build.log', encoding='utf-8', errors='replace').read()[-3000:])}")

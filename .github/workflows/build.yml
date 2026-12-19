@@ -15,8 +15,8 @@ jobs:
     name: Uji (Linux)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
@@ -41,6 +41,9 @@ jobs:
             app/build/ui-shots/
           if-no-files-found: ignore
       # Ringkasan tangkapan layar sebagai anotasi, khusus branch pengembangan (untuk peninjauan jarak jauh).
+      - name: Siapkan Pillow
+        if: always() && startsWith(github.ref, 'refs/heads/claude/')
+        run: pip install --quiet pillow
       - name: Tangkapan layar 1
         if: always() && startsWith(github.ref, 'refs/heads/claude/')
         run: python3 tools/ci_report.py shot app/build/ui-shots/2-gambar.png
@@ -59,8 +62,8 @@ jobs:
     needs: test
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
